@@ -42,7 +42,7 @@ graph TD
 | **AWS SES** | Receive and send email, DKIM signing, TLS enforcement |
 | **S3** | Raw email storage with lifecycle (→ IA → Glacier) |
 | **DynamoDB** | Email metadata index for fast listing by date |
-| **Lambda (Python 3.11)** | Application handlers for auth, list, read, send, and indexing; CDK also creates provider Lambdas |
+| **Lambda (Python 3.14)** | Application handlers for auth, list, read, send, and indexing; CDK also creates provider Lambdas |
 | **API Gateway** | REST API with CORS, rate limiting |
 | **CloudFront** | HTTPS frontend with security headers |
 | **Route 53** | Hosted-zone lookup, webmail alias and certificate validation; mail records must be added manually |

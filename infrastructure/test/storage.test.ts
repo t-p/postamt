@@ -45,6 +45,13 @@ describe('Storage Stack', () => {
     });
   });
 
+  test('Indexing Lambda uses Python 3.14', () => {
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Runtime: 'python3.14',
+      Handler: 'index_email.handler',
+    });
+  });
+
   test('Security: S3 bucket has proper access controls', () => {
     template.hasResourceProperties('AWS::S3::Bucket', {
       PublicAccessBlockConfiguration: {

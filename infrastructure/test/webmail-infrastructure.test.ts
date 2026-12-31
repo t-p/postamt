@@ -39,7 +39,16 @@ describe('Webmail Stack', () => {
     template = Template.fromStack(stack);
   });
 
-  test('Lambda functions are created with correct runtime', () => {
+  test('Webmail handlers use Python 3.14', () => {
+    for (const handler of ['auth.handler', 'list_emails.handler', 'read_email.handler', 'send_email.handler']) {
+      template.hasResourceProperties('AWS::Lambda::Function', {
+        Runtime: 'python3.14',
+        Handler: handler,
+      });
+    }
+  });
+
+  test('CDK helper Lambda uses Node.js 26', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       Runtime: 'nodejs26.x',
       Handler: 'index.handler',

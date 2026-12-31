@@ -60,7 +60,7 @@ export class StorageStack extends cdk.Stack {
 
     // Lambda to index new emails into DynamoDB
     const indexEmailFunction = new lambda.Function(this, 'IndexEmailFunction', {
-      runtime: lambda.Runtime.PYTHON_3_11,
+      runtime: lambda.Runtime.PYTHON_3_14,
       handler: 'index_email.handler',
       code: lambda.Code.fromAsset('./backend'),
       timeout: cdk.Duration.seconds(30),

@@ -122,7 +122,7 @@ export class WebmailStack extends cdk.Stack {
     const backendCode = lambda.Code.fromAsset('./backend');
 
     const authFunction = new lambda.Function(this, 'AuthFunction', {
-      runtime: lambda.Runtime.PYTHON_3_11,
+      runtime: lambda.Runtime.PYTHON_3_14,
       handler: 'auth.handler',
       role: lambdaRole,
       code: backendCode,
@@ -131,7 +131,7 @@ export class WebmailStack extends cdk.Stack {
     });
 
     const listEmailsFunction = new lambda.Function(this, 'ListEmailsFunction', {
-      runtime: lambda.Runtime.PYTHON_3_11,
+      runtime: lambda.Runtime.PYTHON_3_14,
       handler: 'list_emails.handler',
       role: lambdaRole,
       code: backendCode,
@@ -140,7 +140,7 @@ export class WebmailStack extends cdk.Stack {
     });
 
     const readEmailFunction = new lambda.Function(this, 'ReadEmailFunction', {
-      runtime: lambda.Runtime.PYTHON_3_11,
+      runtime: lambda.Runtime.PYTHON_3_14,
       handler: 'read_email.handler',
       role: lambdaRole,
       code: backendCode,
@@ -149,7 +149,7 @@ export class WebmailStack extends cdk.Stack {
     });
 
     const sendEmailFunction = new lambda.Function(this, 'SendEmailFunction', {
-      runtime: lambda.Runtime.PYTHON_3_11,
+      runtime: lambda.Runtime.PYTHON_3_14,
       handler: 'send_email.handler',
       role: lambdaRole,
       code: backendCode,
