@@ -8,12 +8,13 @@ Self-hosted email infrastructure for a custom domain, built entirely on AWS. Rec
 
 ```mermaid
 graph TD
-    subgraph AWS["AWS (eu-west-1)"]
+    subgraph AWS["AWS (application resources in eu-west-1; ACM certificate in us-east-1)"]
         SES[SES]
         S3["S3 (incoming/{messageId})"]
         IndexLambda[Index Lambda]
         DynamoDB["DynamoDB (email-index)"]
         CF[CloudFront]
+        ACM["ACM certificate (us-east-1)"]
         S3Static["S3 (static frontend)"]
         APIGW[API Gateway]
         LambdaAPI["Lambda (Python)"]
@@ -21,6 +22,7 @@ graph TD
         SES --> S3
         S3 --> IndexLambda
         IndexLambda --> DynamoDB
+        ACM --> CF
         CF --> S3Static
         CF --> APIGW
         APIGW --> LambdaAPI
@@ -40,11 +42,11 @@ graph TD
 | **AWS SES** | Receive and send email, DKIM signing, TLS enforcement |
 | **S3** | Raw email storage with lifecycle (→ IA → Glacier) |
 | **DynamoDB** | Email metadata index for fast listing by date |
-| **Lambda (Python 3.11)** | Auth, list, read, send, and index email functions |
+| **Lambda (Python 3.11)** | Application handlers for auth, list, read, send, and indexing; CDK also creates provider Lambdas |
 | **API Gateway** | REST API with CORS, rate limiting |
 | **CloudFront** | HTTPS frontend with security headers |
-| **Route 53** | DNS management, MX records, DKIM CNAMEs |
-| **CDK (TypeScript)** | Infrastructure as code, 3 stacks |
+| **Route 53** | Hosted-zone lookup, webmail alias and certificate validation; mail records must be added manually |
+| **CDK (TypeScript)** | Infrastructure as code, 4 stacks across `eu-west-1` and `us-east-1` |
 
 ## Project Structure
 
@@ -65,10 +67,11 @@ graph TD
 │   └── lib/
 │       ├── storage-stack.ts    # S3 bucket, DynamoDB table, index Lambda
 │       ├── email-stack.ts      # SES, receipt rules, SMTP/sync IAM users
-│       └── webmail-stack.ts    # CloudFront, API Gateway, webmail Lambdas
-└── infrastructure/scripts/
-    ├── show-dns-config.sh      # Display required DNS records
-    └── test-email-infrastructure.sh  # Post-deploy validation
+│       ├── webmail-stack.ts    # CloudFront, API Gateway, webmail Lambdas
+│       └── webmail-certificate-stack.ts # CloudFront ACM certificate (us-east-1)
+│   └── scripts/
+│       ├── show-dns-config.sh      # Legacy: targets removed EmailInfrastructureStack
+│       └── test-email-infrastructure.sh  # Legacy: targets removed EmailInfrastructureStack
 ```
 
 ## Quick Start
@@ -91,19 +94,24 @@ aws secretsmanager create-secret --name /webmail/jwt-secret \
 aws secretsmanager create-secret --name /webmail/auth-secret \
   --secret-string "$(openssl rand -hex 16)"
 
-# Deploy all stacks
+# Bootstrap both stack regions (first deployment only)
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+npx cdk bootstrap "aws://${ACCOUNT_ID}/eu-west-1"
+npx cdk bootstrap "aws://${ACCOUNT_ID}/us-east-1"
+
+# Deploy all four stacks
 npx cdk deploy --all --require-approval never
 ```
 
 ### Verify
 
 ```bash
-# Test infrastructure
-./infrastructure/scripts/test-email-infrastructure.sh pfeiffer.rocks
-
-# Show DNS config
-./infrastructure/scripts/show-dns-config.sh pfeiffer.rocks
+# Run the CDK template tests
+npm test
 ```
+
+The scripts under `infrastructure/scripts/` still target the removed
+`EmailInfrastructureStack`; do not use them with the current stacks.
 
 ### Access Webmail
 
@@ -158,26 +166,29 @@ A Kubernetes cronjob on the Pi cluster syncs emails from S3 to a local Dovecot I
 
 | Stack | Resources | Stateful |
 |-------|-----------|----------|
-| `StorageStack` | S3 email bucket, DynamoDB index, index Lambda | Yes (RETAIN) |
-| `EmailStack` | SES identity, receipt rules, SMTP user, sync user | No |
-| `WebmailStack` | CloudFront, API Gateway, 4 Lambdas, S3 site bucket | No |
+| `StorageStack` | S3 email bucket, DynamoDB index, index Lambda (`eu-west-1`) | Yes (RETAIN) |
+| `EmailStack` | SES identity, receipt rules, SMTP user, sync user (`eu-west-1`) | No |
+| `WebmailCertificateStack` | DNS-validated ACM certificate for CloudFront (`us-east-1`) | No |
+| `WebmailStack` | CloudFront, API Gateway, 4 Lambdas, S3 site bucket (`eu-west-1`) | No |
 
 ```bash
 # Useful CDK commands
 npx cdk diff              # Preview changes
 npx cdk deploy StorageStack   # Deploy single stack
 npx cdk deploy --all      # Deploy everything
-npx cdk destroy WebmailStack  # Tear down (stateful resources retained)
+npx cdk destroy WebmailStack WebmailCertificateStack  # Remove webmail (email storage is retained)
 ```
 
-## DNS Records (Auto-Configured)
+## DNS Records
 
-| Type | Name | Value |
-|------|------|-------|
-| MX | `<domain>` | `10 inbound-smtp.eu-west-1.amazonaws.com` |
-| TXT | `<domain>` | `v=spf1 include:amazonses.com ~all` |
-| CNAME | `<token>._domainkey.<domain>` | DKIM (3 records, AWS-managed) |
-| A | `webmail.<domain>` | CloudFront distribution (alias) |
+Add the mail records manually in the Route 53 hosted zone. CDK creates the webmail alias and ACM certificate validation record.
+
+| Type | Name | Value | Managed by |
+|------|------|-------|------------|
+| MX | `<domain>` | `10 inbound-smtp.eu-west-1.amazonaws.com` | Manual |
+| TXT | `<domain>` | `v=spf1 include:amazonses.com ~all` | Manual |
+| CNAME | `<token>._domainkey.<domain>` | DKIM (3 token/value pairs from SES) | Manual |
+| A | `webmail.<domain>` | CloudFront distribution alias | CDK |
 
 ## License
 
