@@ -22,7 +22,7 @@ describe('Webmail Stack', () => {
 
   test('Lambda functions are created with correct runtime', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
-      Runtime: 'nodejs22.x',
+      Runtime: 'nodejs26.x',
       Handler: 'index.handler',
     });
   });
