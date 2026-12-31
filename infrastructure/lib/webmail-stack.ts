@@ -13,13 +13,14 @@ import { Construct } from 'constructs';
 
 export interface WebmailStackProps extends cdk.StackProps {
   domain: string;
+  certificate: acm.ICertificate;
 }
 
 export class WebmailStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: WebmailStackProps) {
     super(scope, id, props);
 
-    const { domain } = props;
+    const { domain, certificate } = props;
     const webmailSubdomain = `webmail.${domain}`;
     const emailBucketName = `email-storage-${domain.replace('.', '-')}-${this.account}`;
 
@@ -29,12 +30,6 @@ export class WebmailStack extends cdk.Stack {
     });
 
     // SSL Certificate for CloudFront (must be in us-east-1)
-    const certificate = new acm.DnsValidatedCertificate(this, 'WebmailCertificate', {
-      domainName: webmailSubdomain,
-      hostedZone: hostedZone,
-      region: 'us-east-1',
-    });
-
     // Webmail site bucket (in this stack to avoid cross-stack cyclic deps)
     const siteBucket = new s3.Bucket(this, 'WebmailSiteBucket', {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,

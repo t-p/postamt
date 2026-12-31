@@ -2,5 +2,9 @@
   "hosted-zone:account=602660158150:domainName=pfeiffer.rocks:region=eu-west-1": {
     "Id": "/hostedzone/Z6EZR3JD0FLT1",
     "Name": "pfeiffer.rocks."
+  },
+  "hosted-zone:account=602660158150:domainName=pfeiffer.rocks:region=us-east-1": {
+    "Id": "/hostedzone/Z6EZR3JD0FLT1",
+    "Name": "pfeiffer.rocks."
   }
 }

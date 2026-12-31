@@ -198,7 +198,7 @@ jobs:
           echo "# CDK Diff Results" > diff-output.md
           echo "" >> diff-output.md
           echo "\`\`\`diff" >> diff-output.md
-          cdk diff StorageStack EmailStack WebmailStack 2>&1 | tee -a diff-output.md || true
+          cdk diff StorageStack EmailStack WebmailCertificateStack WebmailStack 2>&1 | tee -a diff-output.md || true
           echo "\`\`\`" >> diff-output.md
 
       - name: Comment PR with diff
@@ -293,11 +293,12 @@ jobs:
         if: github.event.inputs.force_deploy != 'true'
         run: |
           echo "Running safety diff..."
-          cdk diff StorageStack EmailStack WebmailStack || true
+          cdk diff StorageStack EmailStack WebmailCertificateStack WebmailStack || true
 
       - name: CDK Bootstrap (if needed)
         run: |
           echo "Bootstrapping CDK in ${{ env.AWS_REGION }}..."
+          cdk bootstrap aws://${{ secrets.AWS_ACCOUNT_ID }}/us-east-1
           cdk bootstrap aws://${{ secrets.AWS_ACCOUNT_ID }}/${{ env.AWS_REGION }}
 
       - name: CDK Deploy
@@ -305,7 +306,7 @@ jobs:
           FORWARDING_RULES: ${{ secrets.FORWARDING_RULES }}
         run: |
           echo "Deploying email infrastructure..."
-          cdk deploy StorageStack EmailStack WebmailStack --require-approval never || {
+          cdk deploy StorageStack EmailStack WebmailCertificateStack WebmailStack --require-approval never || {
               echo "Deployment failed. Checking CloudFormation events..."
               aws cloudformation describe-stack-events \
                 --stack-name StorageStack \
@@ -319,6 +320,12 @@ jobs:
                 --max-items 20 \
                 --query 'StackEvents[?ResourceStatus==`CREATE_FAILED` || ResourceStatus==`UPDATE_FAILED`].[LogicalResourceId,ResourceType,ResourceStatusReason]' \
                 --output table || echo "Could not retrieve EmailStack events"
+              aws cloudformation describe-stack-events \
+                --stack-name WebmailCertificateStack \
+                --region us-east-1 \
+                --max-items 20 \
+                --query 'StackEvents[?ResourceStatus==`CREATE_FAILED` || ResourceStatus==`UPDATE_FAILED`].[LogicalResourceId,ResourceType,ResourceStatusReason]' \
+                --output table || echo "Could not retrieve WebmailCertificateStack events"
               aws cloudformation describe-stack-events \
                 --stack-name WebmailStack \
                 --region ${{ env.AWS_REGION }} \

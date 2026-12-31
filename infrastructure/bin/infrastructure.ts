@@ -3,6 +3,7 @@ import * as cdk from 'aws-cdk-lib';
 import { EmailStack } from '../lib/email-stack';
 import { StorageStack } from '../lib/storage-stack';
 import { WebmailStack } from '../lib/webmail-stack';
+import { WebmailCertificateStack } from '../lib/webmail-certificate-stack';
 
 const app = new cdk.App();
 
@@ -28,11 +29,23 @@ new EmailStack(app, 'EmailStack', {
   domain: domain
 });
 
+const webmailCertificateStack = new WebmailCertificateStack(app, 'WebmailCertificateStack', {
+  env: {
+    account: process.env.CDK_DEFAULT_ACCOUNT,
+    region: 'us-east-1'
+  },
+  crossRegionReferences: true,
+  description: 'CloudFront certificate for pfeiffer.rocks webmail',
+  domain: domain
+});
+
 new WebmailStack(app, 'WebmailStack', {
   env: {
     account: process.env.CDK_DEFAULT_ACCOUNT,
     region: 'eu-west-1'
   },
+  crossRegionReferences: true,
   description: 'Webmail interface for pfeiffer.rocks domain',
-  domain: domain
+  domain: domain,
+  certificate: webmailCertificateStack.certificate
 });

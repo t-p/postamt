@@ -1,5 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import { WebmailStack } from '../lib/webmail-stack';
 
 describe('Webmail Stack', () => {
@@ -10,12 +11,30 @@ describe('Webmail Stack', () => {
   beforeEach(() => {
     app = new cdk.App();
 
+    const certificateStack = new cdk.Stack(app, 'TestCertificateStack', {
+      env: {
+        account: '123456789012',
+        region: 'us-east-1',
+      },
+      crossRegionReferences: true,
+    });
+    const certificateArn = new cdk.CfnParameter(certificateStack, 'CertificateArn', {
+      type: 'String',
+    }).valueAsString;
+    const certificate = acm.Certificate.fromCertificateArn(
+      certificateStack,
+      'TestCertificate',
+      certificateArn,
+    );
+
     stack = new WebmailStack(app, 'TestWebmailStack', {
       env: {
         account: '123456789012',
         region: 'eu-west-1',
       },
+      crossRegionReferences: true,
       domain: 'test.example.com',
+      certificate,
     });
     template = Template.fromStack(stack);
   });
@@ -24,6 +43,16 @@ describe('Webmail Stack', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       Runtime: 'nodejs26.x',
       Handler: 'index.handler',
+    });
+  });
+
+  test('S3 origin uses CloudFront Origin Access Control', () => {
+    template.hasResourceProperties('AWS::CloudFront::OriginAccessControl', {
+      OriginAccessControlConfig: {
+        OriginAccessControlOriginType: 's3',
+        SigningBehavior: 'always',
+        SigningProtocol: 'sigv4',
+      },
     });
   });
 
