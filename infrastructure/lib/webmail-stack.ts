@@ -35,17 +35,12 @@ export class WebmailStack extends cdk.Stack {
       region: 'us-east-1',
     });
 
-    // CloudFront OAI for private S3 access
-    const oai = new cloudfront.OriginAccessIdentity(this, 'WebmailOAI');
-
     // Webmail site bucket (in this stack to avoid cross-stack cyclic deps)
     const siteBucket = new s3.Bucket(this, 'WebmailSiteBucket', {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
     });
-    siteBucket.grantRead(oai);
-
     // Security headers
     const securityHeaders = new cloudfront.ResponseHeadersPolicy(this, 'SecurityHeaders', {
       securityHeadersBehavior: {
@@ -62,7 +57,7 @@ export class WebmailStack extends cdk.Stack {
     // CloudFront Distribution
     const distribution = new cloudfront.Distribution(this, 'WebmailDistribution', {
       defaultBehavior: {
-        origin: new origins.S3Origin(siteBucket, { originAccessIdentity: oai }),
+        origin: origins.S3BucketOrigin.withOriginAccessControl(siteBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
         responseHeadersPolicy: securityHeaders,

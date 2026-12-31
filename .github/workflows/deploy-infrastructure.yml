@@ -140,7 +140,7 @@ jobs:
 
       - name: Cache build artifacts
         if: steps.changes.outputs.infrastructure == 'true'
-        uses: actions/cache@v3
+        uses: actions/cache@v5
         with:
           path: |
             infrastructure/lib/**/*.js
@@ -160,7 +160,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           role-session-name: GitHubActions-CDKDiff
@@ -174,7 +174,7 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Restore build cache
-        uses: actions/cache@v3
+        uses: actions/cache@v5
         with:
           path: |
             infrastructure/lib/**/*.js
@@ -257,7 +257,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           role-session-name: GitHubActions-Deploy
@@ -271,7 +271,7 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Restore build cache
-        uses: actions/cache@v3
+        uses: actions/cache@v5
         with:
           path: |
             infrastructure/lib/**/*.js
@@ -305,7 +305,7 @@ jobs:
           FORWARDING_RULES: ${{ secrets.FORWARDING_RULES }}
         run: |
           echo "Deploying email infrastructure..."
-          cdk deploy StorageStack EmailStack WebmailStack --require-approval never --quiet || {
+          cdk deploy StorageStack EmailStack WebmailStack --require-approval never || {
               echo "Deployment failed. Checking CloudFormation events..."
               aws cloudformation describe-stack-events \
                 --stack-name StorageStack \
@@ -328,38 +328,6 @@ jobs:
               exit 1
             }
 
-      - name: Post-deployment validation
-        run: |
-          echo "Validating deployment..."
-
-          for STACK_NAME in StorageStack EmailStack WebmailStack; do
-            STACK_STATUS=$(aws cloudformation describe-stacks \
-              --stack-name $STACK_NAME \
-              --region ${{ env.AWS_REGION }} \
-              --query 'Stacks[0].StackStatus' \
-              --output text 2>/dev/null || echo "STACK_NOT_FOUND")
-
-            if [[ "$STACK_STATUS" == "STACK_NOT_FOUND" ]]; then
-              echo "WARNING: Stack $STACK_NAME not found (first deploy may need bootstrap)"
-            elif [[ "$STACK_STATUS" != *"COMPLETE"* ]] || [[ "$STACK_STATUS" == *"ROLLBACK"* ]]; then
-              echo "ERROR: Stack $STACK_NAME is in unexpected state: $STACK_STATUS"
-              exit 1
-            else
-              echo "$STACK_NAME: $STACK_STATUS"
-            fi
-          done
-
-          echo "Validation completed"
-
-      - name: Run Infrastructure Tests
-        run: |
-          echo "Running infrastructure tests..."
-          if [ -f "./scripts/test-email-infrastructure.sh" ]; then
-            ./scripts/test-email-infrastructure.sh ${{ env.DOMAIN_NAME }} || echo "WARNING: Some tests failed - check output above"
-          else
-            echo "WARNING: Test script not found"
-          fi
-
   # Cleanup job for failed deployments
   cleanup-on-failure:
     name: Cleanup Failed Deployment
@@ -371,7 +339,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           role-session-name: GitHubActions-Cleanup

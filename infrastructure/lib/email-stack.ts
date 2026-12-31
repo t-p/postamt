@@ -31,7 +31,7 @@ export class EmailStack extends cdk.Stack {
     });
 
     // Add SES sending permissions to SMTP user
-    smtpUser.addToPolicy(new iam.PolicyStatement({
+    smtpUser.addToPrincipalPolicy(new iam.PolicyStatement({
       effect: iam.Effect.ALLOW,
       actions: [
         'ses:SendEmail',
